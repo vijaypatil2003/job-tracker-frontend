@@ -1,10 +1,4 @@
-const ACTION_COLORS = {
-  "Status Changed": "#26A9C9",
-  "Application Added": "#10B981",
-  "Interview Scheduled": "#8B5CF6",
-  "Note Added": "#F59E0B",
-  "Follow Up": "#EC4899",
-};
+import { useTheme } from "../../theme/ThemeContext";
 
 function timeAgo(date) {
   const diff = Date.now() - new Date(date);
@@ -18,54 +12,72 @@ function timeAgo(date) {
 }
 
 export default function ActivityFeed({ activities = [] }) {
+  const { t } = useTheme();
+
   return (
-    <div className="bg-white border border-[#E2E8F0] rounded-xl p-5">
-      <h3 className="text-[14px] font-semibold text-[#0F172A] mb-4">
+    <div
+      className="rounded-2xl p-5"
+      style={{
+        background: t.glass,
+        border: `1px solid ${t.glassBorder}`,
+        backdropFilter: "blur(14px)",
+      }}
+    >
+      <h3
+        className="text-[14px] font-semibold mb-4"
+        style={{ color: t.text, fontFamily: "'Space Grotesk', sans-serif" }}
+      >
         Recent Activity
       </h3>
 
       {activities.length === 0 ? (
-        <div className="py-8 text-center text-[13px] text-[#94A3B8]">
+        <div
+          className="py-8 text-center text-[13px]"
+          style={{ color: t.textFaint }}
+        >
           No activity yet. Add your first application.
         </div>
       ) : (
         <ul className="space-y-3">
-          {activities.map((log, i) => {
-            const color = ACTION_COLORS[log.action] || "#64748B";
-            return (
-              <li key={i} className="flex items-start gap-3">
-                <span
-                  className="w-2 h-2 rounded-full mt-1.5 shrink-0"
-                  style={{ backgroundColor: color }}
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] text-[#334155]">
-                    <span className="font-medium">{log.action}</span>
-                    {log.job?.companyName && (
-                      <span className="text-[#64748B]">
-                        {" "}
-                        · {log.job.companyName}
-                      </span>
-                    )}
-                    {log.job?.jobRole && (
-                      <span className="text-[#94A3B8]">
-                        {" "}
-                        — {log.job.jobRole}
-                      </span>
-                    )}
-                  </p>
-                  {log.description && (
-                    <p className="text-[12px] text-[#94A3B8] mt-0.5">
-                      {log.description}
-                    </p>
+          {activities.map((log, i) => (
+            <li key={i} className="flex items-start gap-3">
+              <span
+                className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
+                style={{ background: t.accent }}
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px]" style={{ color: t.text }}>
+                  <span className="font-medium">{log.action}</span>
+                  {log.job?.companyName && (
+                    <span style={{ color: t.textDim }}>
+                      {" "}
+                      · {log.job.companyName}
+                    </span>
                   )}
-                </div>
-                <span className="text-[11px] text-[#94A3B8] shrink-0">
-                  {timeAgo(log.createdAt)}
-                </span>
-              </li>
-            );
-          })}
+                  {log.job?.jobRole && (
+                    <span style={{ color: t.textFaint }}>
+                      {" "}
+                      — {log.job.jobRole}
+                    </span>
+                  )}
+                </p>
+                {log.description && (
+                  <p
+                    className="text-[12px] mt-0.5"
+                    style={{ color: t.textFaint }}
+                  >
+                    {log.description}
+                  </p>
+                )}
+              </div>
+              <span
+                className="text-[11px] shrink-0"
+                style={{ color: t.textFaint }}
+              >
+                {timeAgo(log.createdAt)}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
     </div>

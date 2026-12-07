@@ -1,7 +1,7 @@
-import { forwardRef, useState } from "react";
+import { forwardRef, useId, useState } from "react";
 
 export const TextInput = forwardRef(
-  ({ hasError, type = "text", className = "", ...props }, ref) => {
+  ({ id, hasError, errorId, type = "text", className = "", ...props }, ref) => {
     const [showPassword, setShowPassword] = useState(false);
     const isPassword = type === "password";
     const inputType = isPassword ? (showPassword ? "text" : "password") : type;
@@ -9,22 +9,25 @@ export const TextInput = forwardRef(
     return (
       <div className="relative">
         <input
+          id={id}
           ref={ref}
           type={inputType}
-          className={`w-full h-[48px] px-4 pr-${isPassword ? "11" : "4"} text-sm text-[#1E293B] bg-white border rounded-xl outline-none placeholder:text-[#94A3B8] transition-all
-          ${
+          aria-invalid={hasError ? "true" : undefined}
+          aria-describedby={hasError && errorId ? errorId : undefined}
+          className={`w-full h-[46px] pl-4 ${
+            isPassword ? "pr-11" : "pr-4"
+          } text-sm text-[#0F172A] bg-white border rounded-xl outline-none placeholder:text-[#64748B]/70 transition-colors ${
             hasError
-              ? "border-red-400 bg-red-50 focus:border-red-500 focus:ring-2 focus:ring-red-500/10"
-              : "border-[#CBD5E1] hover:border-[#94A3B8] focus:border-[#26A9C9] focus:ring-2 focus:ring-[#26A9C9]/15"
+              ? "border-red-400 bg-red-50/50 focus:border-red-500 focus:ring-2 focus:ring-red-500/15"
+              : "border-[#CBD5E1] hover:border-[#94A3B8] focus:border-[#0E7490] focus:ring-2 focus:ring-[#26A9C9]/20"
           } ${className}`}
           {...props}
         />
         {isPassword && (
           <button
             type="button"
-            tabIndex={-1}
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] transition-colors"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0E7490]"
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? (
@@ -65,18 +68,25 @@ export const TextInput = forwardRef(
 );
 TextInput.displayName = "TextInput";
 
-export function FormField({ label, error, labelRight, children }) {
+export function FormField({ label, htmlFor, error, labelRight, children }) {
+  const fallbackId = useId();
+  const fieldId = htmlFor || fallbackId;
+  const errorId = `${fieldId}-error`;
+
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <label className="block text-[13px] font-medium text-[#334155]">
+      <div className="flex items-center justify-between gap-2">
+        <label
+          htmlFor={fieldId}
+          className="block text-[13px] font-medium text-[#334155]"
+        >
           {label}
         </label>
         {labelRight}
       </div>
-      {children}
+      {typeof children === "function" ? children({ fieldId, errorId }) : children}
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p id={errorId} role="alert" className="text-xs text-red-600">
           {error.message}
         </p>
       )}

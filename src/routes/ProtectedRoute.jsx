@@ -1,7 +1,12 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 export default function ProtectedRoute() {
-  const token = localStorage.getItem('token')
+  const token = localStorage.getItem("token");
+  const location = useLocation();
 
-  return token ? <Outlet /> : <Navigate to='/' />
+  return token ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/" replace state={{ from: location }} />
+  );
 }

@@ -21,7 +21,7 @@ export default function SignupForm({ navigate }) {
     try {
       const response = await registerUser(data);
       localStorage.setItem("token", response.token);
-      navigate("/complete-profile");
+      navigate("/complete-profile", { replace: true });
     } catch (err) {
       setServerError(err?.response?.data?.message || "Something went wrong.");
     } finally {
@@ -30,89 +30,98 @@ export default function SignupForm({ navigate }) {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5">
       {serverError && <ErrorAlert message={serverError} />}
 
-      <FormField label="Full name" error={errors.name}>
-        <TextInput
-          id="signup-name"
-          type="text"
-          autoComplete="name"
-          placeholder="Jane Smith"
-          hasError={!!errors.name}
-          {...register("name", { required: "Name is required." })}
-        />
+      <FormField label="Full name" htmlFor="signup-name" error={errors.name}>
+        {({ fieldId, errorId }) => (
+          <TextInput
+            id={fieldId}
+            errorId={errorId}
+            type="text"
+            autoComplete="name"
+            autoFocus
+            placeholder="Alex Morgan"
+            hasError={!!errors.name}
+            {...register("name", { required: "Name is required." })}
+          />
+        )}
       </FormField>
 
-      <FormField label="Email address" error={errors.email}>
-        <TextInput
-          id="signup-email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@company.com"
-          hasError={!!errors.email}
-          {...register("email", {
-            required: "Email is required.",
-            pattern: {
-              value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-              message: "Enter a valid email address.",
-            },
-          })}
-        />
+      <FormField
+        label="Email address"
+        htmlFor="signup-email"
+        error={errors.email}
+      >
+        {({ fieldId, errorId }) => (
+          <TextInput
+            id={fieldId}
+            errorId={errorId}
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            hasError={!!errors.email}
+            {...register("email", {
+              required: "Email is required.",
+              pattern: {
+                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                message: "Enter a valid email address.",
+              },
+            })}
+          />
+        )}
       </FormField>
 
-      <FormField label="Password" error={errors.password}>
-        <TextInput
-          id="signup-password"
-          type="password"
-          autoComplete="new-password"
-          placeholder="Min. 8 characters"
-          hasError={!!errors.password}
-          {...register("password", {
-            required: "Password is required.",
-            minLength: { value: 8, message: "At least 8 characters." },
-          })}
-        />
+      <FormField
+        label="Password"
+        htmlFor="signup-password"
+        error={errors.password}
+      >
+        {({ fieldId, errorId }) => (
+          <TextInput
+            id={fieldId}
+            errorId={errorId}
+            type="password"
+            autoComplete="new-password"
+            placeholder="Min. 8 characters"
+            hasError={!!errors.password}
+            {...register("password", {
+              required: "Password is required.",
+              minLength: { value: 8, message: "At least 8 characters." },
+            })}
+          />
+        )}
       </FormField>
 
-      <FormField label="Confirm password" error={errors.confirm}>
-        <TextInput
-          id="signup-confirm"
-          type="password"
-          autoComplete="new-password"
-          placeholder="••••••••"
-          hasError={!!errors.confirm}
-          {...register("confirm", {
-            required: "Please confirm your password.",
-            validate: (val) =>
-              val === watch("password") || "Passwords don't match.",
-          })}
-        />
+      <FormField
+        label="Confirm password"
+        htmlFor="signup-confirm"
+        error={errors.confirm}
+      >
+        {({ fieldId, errorId }) => (
+          <TextInput
+            id={fieldId}
+            errorId={errorId}
+            type="password"
+            autoComplete="new-password"
+            placeholder="Re-enter password"
+            hasError={!!errors.confirm}
+            {...register("confirm", {
+              required: "Please confirm your password.",
+              validate: (val) =>
+                val === watch("password") || "Passwords don't match.",
+            })}
+          />
+        )}
       </FormField>
 
-      <SubmitButton
-        isLoading={isLoading}
-        label="Create account"
-        loadingLabel="Creating account…"
-      />
-
-      <p className="text-center text-xs text-[#94A3B8] leading-relaxed pt-1">
-        By signing up, you agree to our{" "}
-        <a
-          href="/terms"
-          className="text-[#64748B] hover:text-[#26A9C9] underline underline-offset-2 transition-colors"
-        >
-          Terms
-        </a>{" "}
-        and{" "}
-        <a
-          href="/privacy"
-          className="text-[#64748B] hover:text-[#26A9C9] underline underline-offset-2 transition-colors"
-        >
-          Privacy Policy
-        </a>
-        .
-      </p>
+      <div className="pt-1">
+        <SubmitButton
+          isLoading={isLoading}
+          label="Create free account"
+          loadingLabel="Creating account…"
+        />
+      </div>
     </form>
   );
 }

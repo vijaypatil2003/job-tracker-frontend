@@ -1,3 +1,5 @@
+import { m } from "framer-motion";
+
 export default function DailyGoalCard({
   dailyGoal,
   dailyProgress,
@@ -5,6 +7,8 @@ export default function DailyGoalCard({
   currentStreak,
   longestStreak,
 }) {
+  const clamped = Math.max(0, Math.min(100, Number(dailyProgress) || 0));
+
   return (
     <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between gap-4 h-full">
       <div>
@@ -23,9 +27,16 @@ export default function DailyGoalCard({
             </span>
           </div>
           <div className="w-full h-2 bg-[#EAF3F6] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#26A9C9] rounded-full transition-all duration-500"
-              style={{ width: `${dailyProgress}%` }}
+            <m.div
+              className="h-full w-full bg-[#26A9C9] rounded-full"
+              style={{ transformOrigin: "left" }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: clamped / 100 }}
+              transition={{
+                duration: 0.75,
+                delay: 0.25,
+                ease: [0.22, 1, 0.36, 1],
+              }}
             />
           </div>
         </div>

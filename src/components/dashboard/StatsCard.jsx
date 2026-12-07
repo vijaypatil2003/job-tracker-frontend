@@ -6,7 +6,7 @@ export default function StatsCard({
   icon,
 }) {
   return (
-    <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-start gap-4">
+    <div className="bg-white border border-[#E2E8F0] hover:border-[#26A9C9]/40 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200 rounded-xl p-5 flex items-start gap-4">
       <div
         className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
         style={{ backgroundColor: `${color}15` }}

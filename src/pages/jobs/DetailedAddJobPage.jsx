@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as z from "zod";
 import { useNavigate, useLocation } from "react-router-dom";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { createJob } from "../../api/jobs.api";
+import { queryKeys } from "../../api/queryKeys";
 import JobFormSection from "../../components/jobs/JobFormSection";
 import {
   JobFormField,
@@ -12,13 +13,17 @@ import {
   JobSelect,
   JobTextarea,
 } from "../../components/jobs/JobFormField";
+import { zodResolver } from "../../utils/zodResolver";
+import { isValidOptionalHttpUrl } from "../../utils/url";
 import { toast } from "react-toastify";
 
 const jobSchema = z.object({
-  companyName: z.string().min(2, "Company name is required."),
-  jobRole: z.string().min(2, "Job role is required."),
-  // jobUrl: z.string().url("Must be a valid URL.").or(z.literal("")),
-  jobUrl: z.string().optional(),
+  companyName: z.string().trim().min(2, "Company name is required."),
+  jobRole: z.string().trim().min(2, "Job role is required."),
+  jobUrl: z
+    .string()
+    .optional()
+    .refine(isValidOptionalHttpUrl, "Must be a valid http(s) URL."),
 
   location: z.string().optional(),
   jobType: z.enum([
@@ -101,13 +106,14 @@ const SOURCES = [
 export default function DetailedAddJobPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const prefill = location.state?.prefill;
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm({
     resolver: zodResolver(jobSchema),
     defaultValues: {
@@ -128,27 +134,49 @@ export default function DetailedAddJobPage() {
         jobType: "Onsite",
         source: "Other",
         companyName:
-          prefill.companyName !== "Not Found" ? prefill.companyName : "",
-        jobRole: prefill.jobRole !== "Not Found" ? prefill.jobRole : "",
-        jobUrl: prefill.applyLink !== "Not Found" ? prefill.applyLink : "",
-        hrEmail: prefill.email !== "Not Found" ? prefill.email : "",
-        phone: prefill.phone !== "Not Found" ? prefill.phone : "",
-        location: prefill.location !== "Not Found" ? prefill.location : "",
-        salary: prefill.salary !== "Not Found" ? prefill.salary : "",
+          prefill.companyName && prefill.companyName !== "Not Found"
+            ? prefill.companyName
+            : "",
+        jobRole:
+          prefill.jobRole && prefill.jobRole !== "Not Found"
+            ? prefill.jobRole
+            : "",
+        jobUrl:
+          prefill.applyLink && prefill.applyLink !== "Not Found"
+            ? prefill.applyLink
+            : "",
+        hrEmail:
+          prefill.email && prefill.email !== "Not Found" ? prefill.email : "",
+        phone:
+          prefill.phone && prefill.phone !== "Not Found" ? prefill.phone : "",
+        location:
+          prefill.location && prefill.location !== "Not Found"
+            ? prefill.location
+            : "",
+        salary:
+          prefill.salary && prefill.salary !== "Not Found"
+            ? prefill.salary
+            : "",
         jobDescription: prefill.jobDescription || "",
       });
     }
-  }, [prefill]);
+  }, [prefill, reset]);
 
-  const onSubmit = async (data) => {
-    try {
-      await createJob(data);
+  const mutation = useMutation({
+    mutationFn: (data) => createJob(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
       toast.success("Application saved.");
-
       navigate("/jobs");
-    } catch (err) {
+    },
+    onError: (err) => {
       toast.error(err?.response?.data?.message || "Failed to save. Try again.");
-    }
+    },
+  });
+
+  const onSubmit = (data) => {
+    mutation.mutate(data);
   };
 
   return (
@@ -386,10 +414,10 @@ export default function DetailedAddJobPage() {
           <div className="flex items-center gap-3 pt-2">
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={mutation.isPending}
               className="flex-1 sm:flex-none sm:px-8 h-[44px] bg-[#26A9C9] hover:bg-[#1F9DBD] text-white text-[13px] font-semibold rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {isSubmitting ? (
+              {mutation.isPending ? (
                 <>
                   <svg
                     className="animate-spin size-4"

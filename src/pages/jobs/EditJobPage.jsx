@@ -1,11 +1,12 @@
 import { toast } from "react-toastify";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as z from "zod";
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import { getSingleJob, updateJob } from "../../api/jobs.api";
+import { queryKeys } from "../../api/queryKeys";
 import JobFormSection from "../../components/jobs/JobFormSection";
 import {
   JobFormField,
@@ -13,12 +14,16 @@ import {
   JobSelect,
   JobTextarea,
 } from "../../components/jobs/JobFormField";
+import { zodResolver } from "../../utils/zodResolver";
+import { isValidOptionalHttpUrl } from "../../utils/url";
 
 const jobSchema = z.object({
-  companyName: z.string().min(2, "Company name is required."),
-  jobRole: z.string().min(2, "Job role is required."),
-  // jobUrl: z.string().url("Must be a valid URL.").or(z.literal("")),
-  jobUrl: z.string().optional(),
+  companyName: z.string().trim().min(2, "Company name is required."),
+  jobRole: z.string().trim().min(2, "Job role is required."),
+  jobUrl: z
+    .string()
+    .optional()
+    .refine(isValidOptionalHttpUrl, "Must be a valid http(s) URL."),
 
   location: z.string().optional(),
   jobType: z.enum([
@@ -100,18 +105,27 @@ const SOURCES = [
 
 function formatDateForInput(date) {
   if (!date) return "";
-  return new Date(date).toISOString().split("T")[0];
+  if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}/.test(date)) {
+    return date.slice(0, 10);
+  }
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export default function EditJobPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm({
     resolver: zodResolver(jobSchema),
     defaultValues: {
@@ -124,51 +138,117 @@ export default function EditJobPage() {
     },
   });
 
+  const {
+    data: job,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.jobs.detail(id),
+    queryFn: async ({ signal }) => (await getSingleJob(id, signal)).data,
+    enabled: !!id,
+  });
+
   useEffect(() => {
-    const fetchAndPrefill = async () => {
-      try {
-        const res = await getSingleJob(id);
-        const job = res.data;
-        reset({
-          companyName: job.companyName || "",
-          jobRole: job.jobRole || "",
-          jobUrl: job.jobUrl || "",
-          location: job.location || "",
-          jobType: job.jobType || "Onsite",
-          status: job.status || "Applied",
-          priority: job.priority || "Medium",
-          source: job.source || "Other",
-          salary: job.salary || "",
-          expectedSalary: job.expectedSalary || "",
-          hrName: job.hrName || "",
-          hrEmail: job.hrEmail || "",
-          phone: job.phone || "",
-          appliedDate: formatDateForInput(job.appliedDate),
-          followUpDate: formatDateForInput(job.followUpDate),
-          interviewDate: formatDateForInput(job.interviewDate),
-          notes: job.notes || "",
-          jobDescription: job.jobDescription || "",
-        });
-      } catch (err) {
-        console.error("Failed to load job", err);
-      }
-    };
-    fetchAndPrefill();
-  }, [id]);
+    if (job) {
+      reset({
+        companyName: job.companyName || "",
+        jobRole: job.jobRole || "",
+        jobUrl: job.jobUrl || "",
+        location: job.location || "",
+        jobType: job.jobType || "Onsite",
+        status: job.status || "Applied",
+        priority: job.priority || "Medium",
+        source: job.source || "Other",
+        salary: job.salary || "",
+        expectedSalary: job.expectedSalary || "",
+        hrName: job.hrName || "",
+        hrEmail: job.hrEmail || "",
+        phone: job.phone || "",
+        appliedDate: formatDateForInput(job.appliedDate),
+        followUpDate: formatDateForInput(job.followUpDate),
+        interviewDate: formatDateForInput(job.interviewDate),
+        notes: job.notes || "",
+        jobDescription: job.jobDescription || "",
+      });
+    }
+  }, [job, reset]);
 
-  const onSubmit = async (data) => {
-    try {
-      await updateJob(id, data);
+  const mutation = useMutation({
+    mutationFn: (data) => updateJob(id, data),
+    onSuccess: (res) => {
+      queryClient.setQueryData(queryKeys.jobs.detail(id), res.data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
       toast.success("Application updated.");
-
       navigate(`/jobs/${id}`);
-    } catch (err) {
-      console.error("Failed to update job", err);
+    },
+    onError: (err) => {
       toast.error(
         err?.response?.data?.message || "Failed to update. Try again.",
       );
-    }
+    },
+  });
+
+  const onSubmit = (data) => {
+    mutation.mutate(data);
   };
+
+  if (isLoading) {
+    return (
+      <DashboardLayout title="Edit Application">
+        <div className="flex items-center justify-center py-20">
+          <svg
+            className="animate-spin size-6 text-[#26A9C9]"
+            viewBox="0 0 24 24"
+            fill="none"
+          >
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+            />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+            />
+          </svg>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (isError || !job) {
+    return (
+      <DashboardLayout title="Edit Application">
+        <div className="text-center py-20 space-y-3">
+          <p className="text-[14px] text-red-600">
+            Failed to load application details.
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="px-4 h-[36px] bg-[#26A9C9] text-white text-[13px] rounded-lg hover:bg-[#1F9DBD]"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/jobs")}
+              className="px-4 h-[36px] bg-white border border-[#E2E8F0] text-[#475569] text-[13px] rounded-lg"
+            >
+              Back to Applications
+            </button>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   return (
     <DashboardLayout title="Edit Application">
@@ -393,10 +473,10 @@ export default function EditJobPage() {
           <div className="flex items-center gap-3 pt-2">
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={mutation.isPending}
               className="flex-1 sm:flex-none sm:px-8 h-[44px] bg-[#26A9C9] hover:bg-[#1F9DBD] text-white text-[13px] font-semibold rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              {isSubmitting ? (
+              {mutation.isPending ? (
                 <>
                   <svg
                     className="animate-spin size-4"

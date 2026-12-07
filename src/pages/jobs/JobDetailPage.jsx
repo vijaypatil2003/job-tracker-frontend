@@ -1,9 +1,11 @@
 import { toast } from "react-toastify";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getSingleJob, deleteJob } from "../../api/jobs.api";
 import { getFitScore } from "../../api/ai.api";
+import { queryKeys } from "../../api/queryKeys";
 
 import DashboardLayout from "../../layouts/DashboardLayout";
 
@@ -33,6 +35,7 @@ function DeleteConfirmModal({ job, onConfirm, onCancel, isDeleting }) {
         </p>
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={onConfirm}
             disabled={isDeleting}
             className="flex-1 h-[38px] bg-red-500 hover:bg-red-600 text-white text-[13px] font-medium rounded-lg transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
@@ -65,6 +68,7 @@ function DeleteConfirmModal({ job, onConfirm, onCancel, isDeleting }) {
             )}
           </button>
           <button
+            type="button"
             onClick={onCancel}
             className="flex-1 h-[38px] bg-white border border-[#E2E8F0] hover:border-[#94A3B8] text-[#475569] text-[13px] font-medium rounded-lg transition-colors"
           >
@@ -79,57 +83,47 @@ function DeleteConfirmModal({ job, onConfirm, onCancel, isDeleting }) {
 export default function JobDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [job, setJob] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
   const [showDelete, setShowDelete] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [fitScore, setFitScore] = useState(null);
-  const [fitScoreLoading, setFitScoreLoading] = useState(false);
 
-  useEffect(() => {
-    fetchJob();
-  }, [id]);
+  const {
+    data: job,
+    isLoading: loading,
+    isError,
+  } = useQuery({
+    queryKey: queryKeys.jobs.detail(id),
+    queryFn: async ({ signal }) => (await getSingleJob(id, signal)).data,
+    enabled: !!id,
+  });
 
-  const fetchJob = async () => {
-    try {
-      setLoading(true);
-      const res = await getSingleJob(id);
-      setJob(res.data);
-    } catch (err) {
-      setError("Failed to load application.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    try {
-      setIsDeleting(true);
-      await deleteJob(id);
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteJob(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
       toast.success("Application deleted.");
       navigate("/jobs");
-    } catch (err) {
+    },
+    onError: () => {
       toast.error("Failed to delete. Try again.");
-      console.error(err);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
+    },
+  });
 
-  const handleFitScore = async () => {
-    try {
-      setFitScoreLoading(true);
-      setFitScore(null);
-      const res = await getFitScore(id);
+  const fitScoreMutation = useMutation({
+    mutationFn: () => getFitScore(id),
+    onSuccess: (res) => {
       setFitScore(res.data);
-    } catch (err) {
+    },
+    onError: (err) => {
       toast.error(
         err?.response?.data?.message || "Failed to get fit score. Try again.",
       );
-    } finally {
-      setFitScoreLoading(false);
-    }
+    },
+  });
+
+  const handleJobUpdated = (updatedJob) => {
+    queryClient.setQueryData(queryKeys.jobs.detail(id), updatedJob);
   };
 
   if (loading) {
@@ -160,14 +154,15 @@ export default function JobDetailPage() {
     );
   }
 
-  if (error || !job) {
+  if (isError || !job) {
     return (
       <DashboardLayout title="Application Detail">
         <div className="text-center py-20">
           <p className="text-[14px] text-red-600 mb-3">
-            {error || "Application not found."}
+            {isError ? "Failed to load application." : "Application not found."}
           </p>
           <button
+            type="button"
             onClick={() => navigate("/jobs")}
             className="px-4 h-[36px] bg-[#26A9C9] text-white text-[13px] rounded-lg hover:bg-[#1F9DBD]"
           >
@@ -183,6 +178,7 @@ export default function JobDetailPage() {
       <div className="max-w-6xl mx-auto space-y-4">
         {/* Back button */}
         <button
+          type="button"
           onClick={() => navigate("/jobs")}
           className="flex items-center gap-1.5 text-[13px] text-[#64748B] hover:text-[#26A9C9] transition-colors"
         >
@@ -199,21 +195,26 @@ export default function JobDetailPage() {
         </button>
 
         {/* Header */}
-        <JobDetailHeader job={job} onDelete={() => setShowDelete(true)} />
+        <JobDetailHeader
+          job={job}
+          onDelete={() => setShowDelete(true)}
+          onUpdated={handleJobUpdated}
+        />
 
         {/* Body */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Left — 2/3 */}
           <div className="lg:col-span-2 space-y-4">
             <JobInfoCard job={job} />
-            {/* Fit Score Button */}
             <FitScoreButton
-              onClick={handleFitScore}
-              loading={fitScoreLoading}
+              onClick={() => {
+                setFitScore(null);
+                fitScoreMutation.mutate();
+              }}
+              loading={fitScoreMutation.isPending}
               hasDescription={!!job?.jobDescription}
             />
 
-            {/* Fit Score Panel */}
             {fitScore && (
               <FitScorePanel
                 data={fitScore}
@@ -226,10 +227,7 @@ export default function JobDetailPage() {
 
           {/* Right — 1/3 */}
           <div className="space-y-4">
-            <JobStatusUpdate
-              job={job}
-              onUpdated={(updated) => setJob(updated)}
-            />
+            <JobStatusUpdate job={job} onUpdated={handleJobUpdated} />
             <JobTimelineCard job={job} />
             <JobContactCard job={job} />
           </div>
@@ -240,9 +238,9 @@ export default function JobDetailPage() {
       {showDelete && (
         <DeleteConfirmModal
           job={job}
-          onConfirm={handleDelete}
+          onConfirm={() => deleteMutation.mutate()}
           onCancel={() => setShowDelete(false)}
-          isDeleting={isDeleting}
+          isDeleting={deleteMutation.isPending}
         />
       )}
     </DashboardLayout>

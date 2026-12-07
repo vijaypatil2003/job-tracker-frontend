@@ -59,7 +59,7 @@ export default function ReminderModal({ reminder, onSave, onClose, isSaving }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm px-4">
-      <div className="bg-white border border-[#E2E8F0] rounded-2xl w-full max-w-md shadow-xl">
+      <div className="bg-white border border-[#E2E8F0] rounded-xl w-full max-w-md shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#F1F5F9]">
           <h3 className="text-[15px] font-semibold text-[#0F172A]">
@@ -199,7 +199,7 @@ export default function ReminderModal({ reminder, onSave, onClose, isSaving }) {
             <button
               type="submit"
               disabled={isSaving}
-              className="flex-1 h-[40px] bg-[#26A9C9] hover:bg-[#1F9DBD] text-white text-[13px] font-semibold rounded-xl transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+              className="flex-1 h-[40px] bg-[#26A9C9] hover:bg-[#1F9DBD] text-white text-[13px] font-semibold rounded-lg transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {isSaving ? (
                 <>
@@ -233,7 +233,7 @@ export default function ReminderModal({ reminder, onSave, onClose, isSaving }) {
             <button
               type="button"
               onClick={onClose}
-              className="px-5 h-[40px] bg-white border border-[#E2E8F0] hover:border-[#94A3B8] text-[#475569] text-[13px] font-medium rounded-xl transition-colors"
+              className="px-5 h-[40px] bg-white border border-[#E2E8F0] hover:border-[#94A3B8] text-[#475569] text-[13px] font-medium rounded-lg transition-colors"
             >
               Cancel
             </button>

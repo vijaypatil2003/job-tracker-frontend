@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
+import { updateProfile } from "../../api/profile.api";
+import { queryKeys } from "../../api/queryKeys";
+import { useProfile } from "../../hooks/useProfile";
 
 import ProfileSidebar from "../../components/profile/ProfileSidebar";
 import BasicInfoSection from "../../components/profile/BasicInfoSection";
@@ -11,30 +14,20 @@ import SkillsSection from "../../components/profile/SkillsSection";
 import EducationSection from "../../components/profile/EducationSection";
 import ExperienceSection from "../../components/profile/ExperienceSection";
 import CareerPreferencesSection from "../../components/profile/CareerPreferencesSection";
-
-const BASE = import.meta.env.VITE_API_URL;
-
-function authHeaders() {
-  const token = localStorage.getItem("token");
-  return { headers: { Authorization: `Bearer ${token}` } };
-}
-
-const SECTIONS = [
-  { key: "basic", label: "Basic Info" },
-  { key: "summary", label: "Summary" },
-  { key: "skills", label: "Skills" },
-  { key: "education", label: "Education" },
-  { key: "experience", label: "Experience" },
-  { key: "career", label: "Career Preferences" },
-];
+import Button from "../../components/ui/Button";
 
 export default function EditProfilePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [skills, setSkills] = useState([]);
   const [education, setEducation] = useState([]);
   const [experience, setExperience] = useState([]);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+
+  const {
+    data: profile,
+    isLoading,
+    isError,
+  } = useProfile();
 
   const {
     register,
@@ -80,40 +73,37 @@ export default function EditProfilePage() {
       100,
   );
 
-  // Fetch existing profile and prefill
+  // Prefill form when profile query resolves
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        setIsLoading(true);
-        const res = await axios.get(`${BASE}/profile`, authHeaders());
-        const profile = res.data.data;
+    if (isError) {
+      toast.error("Failed to load profile.");
+      navigate("/dashboard");
+      return;
+    }
+    if (!isLoading && profile === null) {
+      navigate("/complete-profile");
+      return;
+    }
+    if (profile) {
+      reset({
+        name: profile.name || "",
+        email: profile.email || "",
+        phone: profile.phone || "",
+        location: profile.location || "",
+        linkedin: profile.linkedin || "",
+        github: profile.github || "",
+        portfolio: profile.portfolio || "",
+        summary: profile.summary || "",
+        preferredRole: profile.careerPreferences?.preferredRole || "",
+        preferredLocation: profile.careerPreferences?.preferredLocation || "",
+        employmentTypes: profile.careerPreferences?.employmentTypes || [],
+      });
 
-        reset({
-          name: profile.name || "",
-          email: profile.email || "",
-          phone: profile.phone || "",
-          location: profile.location || "",
-          linkedin: profile.linkedin || "",
-          github: profile.github || "",
-          portfolio: profile.portfolio || "",
-          summary: profile.summary || "",
-          preferredRole: profile.careerPreferences?.preferredRole || "",
-          preferredLocation: profile.careerPreferences?.preferredLocation || "",
-          employmentTypes: profile.careerPreferences?.employmentTypes || [],
-        });
-
-        setSkills(profile.skills || []);
-        setEducation(profile.education || []);
-        setExperience(profile.experience || []);
-      } catch (err) {
-        toast.error("Failed to load profile.");
-        navigate("/dashboard");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchProfile();
-  }, []);
+      setSkills(profile.skills || []);
+      setEducation(profile.education || []);
+      setExperience(profile.experience || []);
+    }
+  }, [profile, isLoading, isError, reset, navigate]);
 
   // Resume parse autofill
   const handleParsed = (data) => {
@@ -145,28 +135,30 @@ export default function EditProfilePage() {
     }
   };
 
-  const onSubmit = async (formData) => {
-    setIsSaving(true);
-    try {
-      await axios.put(
-        `${BASE}/profile`,
-        {
-          ...formData,
-          skills,
-          education,
-          experience,
-        },
-        authHeaders(),
-      );
+  const saveMutation = useMutation({
+    mutationFn: (payload) => updateProfile(payload),
+    onSuccess: (res) => {
+      queryClient.setQueryData(queryKeys.profile, res.data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.profile });
       toast.success("Profile updated.");
       navigate("/profile");
-    } catch (err) {
+    },
+    onError: (err) => {
       toast.error(
         err?.response?.data?.message || "Failed to update profile. Try again.",
       );
-    } finally {
-      setIsSaving(false);
-    }
+    },
+  });
+
+  const isSaving = saveMutation.isPending;
+
+  const onSubmit = (formData) => {
+    saveMutation.mutate({
+      ...formData,
+      skills,
+      education,
+      experience,
+    });
   };
 
   if (isLoading) {
@@ -248,7 +240,7 @@ export default function EditProfilePage() {
               </svg>
             </div>
             <span className="text-[#0F172A] text-[14px] font-semibold">
-              Acme
+              Job Tracker Pro
             </span>
           </div>
         </div>
@@ -306,12 +298,13 @@ export default function EditProfilePage() {
               setValue={setValue}
             />
 
-            {/* Action buttons */}
-            <div className="flex items-center gap-3 pb-8">
-              <button
+            {/* Action buttons — aligned with SectionCard internal content margin (px-6) */}
+            <div className="flex items-center gap-3 px-6 pb-8">
+              <Button
                 type="submit"
+                size="lg"
                 disabled={isSaving}
-                className="flex-1 sm:flex-none sm:px-8 h-[46px] bg-[#26A9C9] hover:bg-[#1F9DBD] text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="flex-1 sm:flex-none sm:px-8"
               >
                 {isSaving ? (
                   <>
@@ -339,14 +332,15 @@ export default function EditProfilePage() {
                 ) : (
                   "Save Changes"
                 )}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={() => navigate("/profile")}
-                className="flex-1 sm:flex-none sm:px-6 h-[46px] bg-white border border-[#CBD5E1] hover:border-[#94A3B8] text-[#475569] text-sm font-medium rounded-xl transition-colors"
+                className="flex-1 sm:flex-none sm:px-6 border-[#CBD5E1]"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </form>
         </div>

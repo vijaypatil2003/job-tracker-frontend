@@ -1,5 +1,7 @@
-import { toast } from "react-toastify";import { useState } from "react";
+import { toast } from "react-toastify";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateJob } from "../../../api/jobs.api";
+import { queryKeys } from "../../../api/queryKeys";
 
 const STATUSES = [
   "Not Applied",
@@ -26,25 +28,27 @@ const STATUS_CONFIG = {
 };
 
 export default function JobStatusUpdate({ job, onUpdated }) {
-  const [status, setStatus] = useState(job?.status || "Applied");
-  const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
+  const status = job?.status || "Applied";
   const config = STATUS_CONFIG[status] || STATUS_CONFIG["Not Applied"];
 
-  const handleUpdate = async (newStatus) => {
-    if (newStatus === job?.status) return;
-    setSaving(true);
-    try {
-      const updated = await updateJob(job._id, { status: newStatus });
-      setStatus(newStatus);
+  const mutation = useMutation({
+    mutationFn: (newStatus) => updateJob(job._id, { status: newStatus }),
+    onSuccess: (updated, newStatus) => {
       onUpdated?.(updated.data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.detail(job._id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
       toast.success(`Status updated to "${newStatus}"`);
-    } catch (err) {
+    },
+    onError: () => {
       toast.error("Failed to update status. Try again.");
+    },
+  });
 
-      console.error(err);
-    } finally {
-      setSaving(false);
-    }
+  const handleUpdate = (newStatus) => {
+    if (newStatus === job?.status) return;
+    mutation.mutate(newStatus);
   };
 
   return (
@@ -64,7 +68,7 @@ export default function JobStatusUpdate({ job, onUpdated }) {
         >
           Current: {status}
         </span>
-        {saving && (
+        {mutation.isPending && (
           <svg
             className="animate-spin size-3.5"
             style={{ color: config.color }}
@@ -95,9 +99,10 @@ export default function JobStatusUpdate({ job, onUpdated }) {
           const isActive = status === s;
           return (
             <button
+              type="button"
               key={s}
               onClick={() => handleUpdate(s)}
-              disabled={saving}
+              disabled={mutation.isPending}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12.5px] font-medium transition-all text-left ${
                 isActive ? "border" : "hover:bg-[#F8FAFC] text-[#475569]"
               }`}

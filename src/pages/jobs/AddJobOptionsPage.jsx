@@ -1,9 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { extractJobDetails } from "../../api/ai.api";
 import DashboardLayout from "../../layouts/DashboardLayout";
-
-const BASE = import.meta.env.VITE_API_URL;
 
 const EXTRACTED_FIELDS = [
   "Company Name",
@@ -21,6 +19,13 @@ export default function AddJobOptionsPage() {
   const [jd, setJd] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const extractAndNavigate = async (route) => {
     if (!jd.trim()) {
@@ -30,28 +35,20 @@ export default function AddJobOptionsPage() {
     try {
       setLoading(true);
       setError("");
-      const token = localStorage.getItem("token");
-      const res = await axios.post(
-        `${BASE}/ai/extract`,
-        new URLSearchParams({ jobDescription: jd }),
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-        },
-      );
+      const res = await extractJobDetails(jd);
       navigate(route, {
         state: {
           prefill: {
-            ...res.data.data,
-            jobDescription: jd, // ← pass raw JD text
+            ...res.data,
+            jobDescription: jd,
           },
         },
       });
-    } catch (err) {
-      setError("AI extraction failed. Opening form without prefill...");
-      setTimeout(() => navigate(route), 1500);
+    } catch {
+      setError("AI extraction failed. Opening form with your job description...");
+      timerRef.current = setTimeout(() => {
+        navigate(route, { state: { prefill: { jobDescription: jd } } });
+      }, 1500);
     } finally {
       setLoading(false);
     }
@@ -147,9 +144,11 @@ export default function AddJobOptionsPage() {
         {/* Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
           {/* Quick Add */}
-          <div
+          <button
+            type="button"
             onClick={() => extractAndNavigate("/jobs/quick-add")}
-            className="bg-white border border-[#E2E8F0] hover:border-[#26A9C9] rounded-xl p-5 cursor-pointer transition-all group"
+            disabled={loading}
+            className="text-left bg-white border border-[#E2E8F0] hover:border-[#26A9C9] rounded-xl p-5 cursor-pointer transition-all group disabled:opacity-60"
           >
             <div className="flex items-start justify-between mb-4">
               <div className="w-9 h-9 rounded-lg bg-[#ECFDF5] flex items-center justify-center">
@@ -188,12 +187,14 @@ export default function AddJobOptionsPage() {
                 />
               </svg>
             </div>
-          </div>
+          </button>
 
           {/* Detailed Add */}
-          <div
+          <button
+            type="button"
             onClick={() => extractAndNavigate("/jobs/detailed-add")}
-            className="bg-white border border-[#E2E8F0] hover:border-[#26A9C9] rounded-xl p-5 cursor-pointer transition-all group"
+            disabled={loading}
+            className="text-left bg-white border border-[#E2E8F0] hover:border-[#26A9C9] rounded-xl p-5 cursor-pointer transition-all group disabled:opacity-60"
           >
             <div className="flex items-start justify-between mb-4">
               <div className="w-9 h-9 rounded-lg bg-[#EEF2FF] flex items-center justify-center">
@@ -232,12 +233,13 @@ export default function AddJobOptionsPage() {
                 />
               </svg>
             </div>
-          </div>
+          </button>
         </div>
 
         {/* Extract button — full width below cards */}
         {jd.trim() && (
           <button
+            type="button"
             onClick={() => extractAndNavigate("/jobs/detailed-add")}
             disabled={loading}
             className="w-full h-[44px] flex items-center justify-center gap-2 bg-[#26A9C9] hover:bg-[#1F9DBD] text-white text-[13px] font-semibold rounded-xl transition-colors disabled:opacity-60"
@@ -288,309 +290,3 @@ export default function AddJobOptionsPage() {
     </DashboardLayout>
   );
 }
-
-// import { useState } from "react";
-// import { useNavigate } from "react-router-dom";
-// import DashboardLayout from "../../layouts/DashboardLayout";
-// import axios from "axios";
-
-// const EXTRACTED_FIELDS = [
-//   { icon: "ti-building", label: "Company name" },
-//   { icon: "ti-mail", label: "HR email" },
-//   { icon: "ti-phone", label: "Phone number" },
-//   { icon: "ti-map-pin", label: "Job location" },
-//   { icon: "ti-link", label: "Apply link" },
-//   { icon: "ti-briefcase", label: "Job role" },
-//   { icon: "ti-clock", label: "Experience needed" },
-//   { icon: "ti-coin", label: "Salary range" },
-// ];
-
-// export default function AddJobOptionsPage() {
-//   const navigate = useNavigate();
-//   const [jd, setJd] = useState("");
-//   const [loading, setLoading] = useState(false);
-//   const [error, setError] = useState("");
-
-//   const extractAndNavigate = async (route) => {
-//     if (!jd.trim()) {
-//       navigate(route);
-//       return;
-//     }
-//     try {
-//       setLoading(true);
-//       setError("");
-//       const token = localStorage.getItem("token");
-//       const res = await axios.post(
-//         `${import.meta.env.VITE_API_URL}/ai/extract`,
-//         new URLSearchParams({ jobDescription: jd }),
-//         {
-//           headers: {
-//             Authorization: `Bearer ${token}`,
-//             "Content-Type": "application/x-www-form-urlencoded",
-//           },
-//         },
-//       );
-//       navigate(route, { state: { prefill: res.data.data } });
-//     } catch (err) {
-//       setError("AI extraction failed. Opening form without prefill...");
-//       setTimeout(() => navigate(route), 1500);
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   const handleExtractOnly = async () => {
-//     await extractAndNavigate("/jobs/add");
-//   };
-
-//   return (
-//     <DashboardLayout>
-//       <div className="max-w-3xl mx-auto px-4 py-10">
-//         {/* Header */}
-//         <div className="text-center mb-10">
-//           <span className="inline-flex items-center gap-2 text-xs text-slate-400 border border-slate-700 rounded-full px-3 py-1 mb-4">
-//             <i className="ti ti-briefcase text-xs" />
-//             Job Tracker Pro
-//           </span>
-//           <h1 className="text-3xl font-semibold text-white mb-2">
-//             Add a job application
-//           </h1>
-//           <p className="text-slate-400 text-sm">
-//             Paste a job description to auto-fill, or choose how to add manually.
-//           </p>
-//         </div>
-
-//         {/* JD Box */}
-//         <div className="bg-[#12141A] border border-slate-800 rounded-2xl p-5 mb-5">
-//           <div className="flex items-center gap-3 mb-3">
-//             <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center">
-//               <i className="ti ti-sparkles text-amber-400 text-base" />
-//             </div>
-//             <div>
-//               <p className="text-sm font-medium text-white">
-//                 Paste job description
-//               </p>
-//             </div>
-//             <span className="ml-auto text-xs text-slate-500">
-//               Optional — AI extracts details automatically
-//             </span>
-//           </div>
-
-//           <textarea
-//             value={jd}
-//             onChange={(e) => setJd(e.target.value)}
-//             placeholder="Paste the full job description here — company name, email, phone, location, role, salary and apply link will be extracted automatically..."
-//             rows={5}
-//             className="w-full bg-[#0d0f14] border border-slate-700 rounded-xl p-3 text-sm text-slate-300 placeholder-slate-600 resize-none focus:outline-none focus:border-amber-500/50 transition"
-//           />
-
-//           <div className="flex items-center justify-between mt-3">
-//             <div className="flex items-center gap-3 flex-wrap">
-//               {["Company", "Email", "Phone", "Location", "Apply link"].map(
-//                 (f) => (
-//                   <span
-//                     key={f}
-//                     className="text-xs text-slate-500 flex items-center gap-1"
-//                   >
-//                     <i className="ti ti-check text-slate-600 text-xs" />
-//                     {f}
-//                   </span>
-//                 ),
-//               )}
-//             </div>
-//             <button
-//               onClick={handleExtractOnly}
-//               disabled={loading || !jd.trim()}
-//               className="flex items-center gap-2 text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20 px-4 py-1.5 rounded-full hover:bg-amber-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed"
-//             >
-//               {loading ? (
-//                 <>
-//                   <i className="ti ti-loader-2 animate-spin text-xs" />{" "}
-//                   Extracting...
-//                 </>
-//               ) : (
-//                 <>
-//                   <i className="ti ti-sparkles text-xs" /> Extract with AI
-//                 </>
-//               )}
-//             </button>
-//           </div>
-
-//           {error && (
-//             <p className="text-xs text-red-400 mt-2 flex items-center gap-1">
-//               <i className="ti ti-alert-circle text-xs" />
-//               {error}
-//             </p>
-//           )}
-//         </div>
-
-//         {/* Cards */}
-//         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-//           {/* Quick Add */}
-//           <div
-//             onClick={() => extractAndNavigate("/jobs/quick-add")}
-//             className="bg-[#12141A] border border-slate-800 rounded-2xl p-5 cursor-pointer hover:border-emerald-500/50 transition group relative"
-//           >
-//             <span className="absolute top-3 right-3 text-[10px] font-medium bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full">
-//               Most used
-//             </span>
-//             <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center mb-4">
-//               <i className="ti ti-bolt text-emerald-400 text-lg" />
-//             </div>
-//             <h3 className="text-sm font-medium text-white mb-1">Quick add</h3>
-//             <p className="text-xs text-slate-500 mb-4 leading-relaxed">
-//               Minimal fields. Save jobs fast while actively applying.
-//             </p>
-//             <div className="flex items-center gap-1 text-xs font-medium text-emerald-400">
-//               Open quick form
-//               <i className="ti ti-arrow-right text-xs group-hover:translate-x-0.5 transition" />
-//             </div>
-//           </div>
-
-//           {/* Detailed Add */}
-//           <div
-//             onClick={() => extractAndNavigate("/jobs/add")}
-//             className="bg-[#12141A] border border-slate-800 rounded-2xl p-5 cursor-pointer hover:border-indigo-500/50 transition group"
-//           >
-//             <div className="w-9 h-9 rounded-xl bg-indigo-500/10 flex items-center justify-center mb-4">
-//               <i className="ti ti-file-text text-indigo-400 text-lg" />
-//             </div>
-//             <h3 className="text-sm font-medium text-white mb-1">
-//               Detailed add
-//             </h3>
-//             <p className="text-xs text-slate-500 mb-4 leading-relaxed">
-//               Full tracking — salary, priority, notes, timeline and more.
-//             </p>
-//             <div className="flex items-center gap-1 text-xs font-medium text-indigo-400">
-//               Open detailed form
-//               <i className="ti ti-arrow-right text-xs group-hover:translate-x-0.5 transition" />
-//             </div>
-//           </div>
-
-//           {/* AI Smart Fill */}
-//           <div
-//             onClick={() => (jd.trim() ? extractAndNavigate("/jobs/add") : null)}
-//             className={`bg-[#12141A] border border-slate-800 rounded-2xl p-5 transition group relative ${jd.trim() ? "cursor-pointer hover:border-blue-500/50" : "opacity-50 cursor-not-allowed"}`}
-//           >
-//             <span className="absolute top-3 right-3 text-[10px] font-medium bg-blue-500/10 text-blue-400 px-2 py-0.5 rounded-full">
-//               AI powered
-//             </span>
-//             <div className="w-9 h-9 rounded-xl bg-blue-500/10 flex items-center justify-center mb-4">
-//               <i className="ti ti-robot text-blue-400 text-lg" />
-//             </div>
-//             <h3 className="text-sm font-medium text-white mb-1">
-//               AI smart fill
-//             </h3>
-//             <p className="text-xs text-slate-500 mb-4 leading-relaxed">
-//               Paste JD above, then open any form pre-filled instantly.
-//             </p>
-//             <div className="flex items-center gap-1 text-xs font-medium text-blue-400">
-//               {jd.trim() ? "Use AI + detailed form" : "Paste JD above first"}
-//               <i className="ti ti-arrow-right text-xs group-hover:translate-x-0.5 transition" />
-//             </div>
-//           </div>
-//         </div>
-
-//         {/* What gets extracted */}
-//         <p className="text-xs text-slate-600 text-center mb-3">
-//           What gets extracted automatically
-//         </p>
-//         <div className="grid grid-cols-4 gap-2">
-//           {EXTRACTED_FIELDS.map(({ icon, label }) => (
-//             <div
-//               key={label}
-//               className="flex items-center gap-2 bg-[#12141A] border border-slate-800 rounded-xl px-3 py-2"
-//             >
-//               <i className={`ti ${icon} text-slate-500 text-sm`} />
-//               <span className="text-xs text-slate-500">{label}</span>
-//             </div>
-//           ))}
-//         </div>
-//       </div>
-//     </DashboardLayout>
-//   );
-// }
-
-// import { useNavigate } from 'react-router-dom'
-// import DashboardLayout from '../../layouts/DashboardLayout'
-// import {
-//   Zap,
-//   FileText,
-//   ArrowRight,
-// } from 'lucide-react'
-
-// export default function AddJobOptionsPage() {
-//   const navigate = useNavigate()
-
-//   return (
-//     <DashboardLayout>
-//       <div className='min-h-[80vh] flex items-center justify-center p-5'>
-
-//         <div className='w-full max-w-4xl'>
-
-//           <div className='text-center mb-10'>
-//             <h1 className='text-4xl font-bold text-white'>
-//               Add New Job
-//             </h1>
-
-//             <p className='text-slate-400 mt-3'>
-//               Choose how you want to add your application
-//             </p>
-//           </div>
-
-//           <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
-
-//             {/* QUICK ADD */}
-//             <div
-//               onClick={() => navigate('/jobs/quick-add')}
-//               className='bg-[#12141A] border border-slate-800 rounded-3xl p-8 cursor-pointer hover:border-cyan-500 transition group'
-//             >
-//               <div className='w-14 h-14 rounded-2xl bg-cyan-500/10 flex items-center justify-center mb-6'>
-//                 <Zap className='w-7 h-7 text-cyan-400' />
-//               </div>
-
-//               <h2 className='text-2xl font-semibold text-white mb-3'>
-//                 Quick Add
-//               </h2>
-
-//               <p className='text-slate-400 leading-relaxed mb-6'>
-//                 Save jobs quickly while applying.
-//                 Minimal fields for fast tracking.
-//               </p>
-
-//               <div className='flex items-center gap-2 text-cyan-400 font-medium'>
-//                 Open Quick Form
-//                 <ArrowRight className='w-4 h-4 group-hover:translate-x-1 transition' />
-//               </div>
-//             </div>
-
-//             {/* DETAILED ADD */}
-//             <div
-//               onClick={() => navigate('/jobs/add')}
-//               className='bg-[#12141A] border border-slate-800 rounded-3xl p-8 cursor-pointer hover:border-indigo-500 transition group'
-//             >
-//               <div className='w-14 h-14 rounded-2xl bg-indigo-500/10 flex items-center justify-center mb-6'>
-//                 <FileText className='w-7 h-7 text-indigo-400' />
-//               </div>
-
-//               <h2 className='text-2xl font-semibold text-white mb-3'>
-//                 Detailed Add
-//               </h2>
-
-//               <p className='text-slate-400 leading-relaxed mb-6'>
-//                 Full application tracking with salary,
-//                 notes, priority, timeline, and more.
-//               </p>
-
-//               <div className='flex items-center gap-2 text-indigo-400 font-medium'>
-//                 Open Detailed Form
-//                 <ArrowRight className='w-4 h-4 group-hover:translate-x-1 transition' />
-//               </div>
-//             </div>
-
-//           </div>
-//         </div>
-//       </div>
-//     </DashboardLayout>
-//   )
-// }

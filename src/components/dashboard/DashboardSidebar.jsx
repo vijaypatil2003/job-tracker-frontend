@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import Button from "../ui/Button";
 
 const NAV = [
   {
@@ -84,7 +85,7 @@ const NAV = [
   },
 ];
 
-function NavItems({ user, onNavigate }) {
+function NavItems({ user, onNavigate, onLogout }) {
   return (
     <>
       <nav className="flex-1 px-3 py-4 space-y-0.5">
@@ -107,21 +108,49 @@ function NavItems({ user, onNavigate }) {
         ))}
       </nav>
 
-      {/* User */}
-      <div className="px-4 py-4 border-t border-[#F1F5F9]">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[#26A9C9] flex items-center justify-center text-white text-[13px] font-semibold shrink-0">
+      {/* Account footer — User profile + grouped Logout aligned to nav icon axis */}
+      <div className="px-3 py-3 border-t border-[#F1F5F9] space-y-1">
+        <Link
+          to="/profile"
+          onClick={onNavigate}
+          className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-[#F8FAFC] transition-colors"
+        >
+          <div className="w-[17px] h-[17px] rounded-full bg-[#26A9C9] flex items-center justify-center text-white text-[10px] font-semibold shrink-0">
             {user?.name?.[0]?.toUpperCase() || "U"}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-[13px] font-medium text-[#0F172A] truncate">
               {user?.name || "User"}
             </p>
-            <p className="text-[11px] text-[#94A3B8] truncate">
-              {user?.email || ""}
+            <p className="text-[11px] text-[#64748B] truncate">
+              {user?.email || "View profile"}
             </p>
           </div>
-        </div>
+        </Link>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onLogout}
+          className="w-full justify-start px-3 gap-3 text-[#475569] hover:text-red-600 hover:bg-red-50"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="shrink-0"
+          >
+            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          Log out
+        </Button>
       </div>
     </>
   );
@@ -162,20 +191,32 @@ function Logo() {
           />
         </svg>
       </div>
-      <span className="text-[#0F172A] text-[15px] font-semibold">Acme</span>
+      <span className="text-[#0F172A] text-[15px] font-semibold">
+        Job Tracker Pro
+      </span>
     </div>
   );
 }
 
 export default function DashboardSidebar({ user, mobileOpen, onMobileClose }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    queryClient.clear();
+    onMobileClose?.();
+    navigate("/");
+  };
+
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex w-[220px] xl:w-[240px] shrink-0 flex-col bg-white border-r border-[#E2E8F0] min-h-screen sticky top-0">
+      <aside className="hidden lg:flex w-[220px] xl:w-[240px] shrink-0 flex-col bg-white border-r border-[#E2E8F0] h-screen sticky top-0">
         <div className="flex items-center gap-2.5 px-5 py-5 border-b border-[#F1F5F9]">
           <Logo />
         </div>
-        <NavItems user={user} onNavigate={() => {}} />
+        <NavItems user={user} onNavigate={() => {}} onLogout={handleLogout} />
       </aside>
 
       {/* Mobile drawer overlay */}
@@ -195,9 +236,12 @@ export default function DashboardSidebar({ user, mobileOpen, onMobileClose }) {
         {/* Drawer header */}
         <div className="flex items-center justify-between px-5 py-5 border-b border-[#F1F5F9]">
           <Logo />
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onMobileClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
+            aria-label="Close navigation menu"
+            className="w-8 h-8 p-0"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path
@@ -207,10 +251,14 @@ export default function DashboardSidebar({ user, mobileOpen, onMobileClose }) {
                 strokeLinecap="round"
               />
             </svg>
-          </button>
+          </Button>
         </div>
 
-        <NavItems user={user} onNavigate={onMobileClose} />
+        <NavItems
+          user={user}
+          onNavigate={onMobileClose}
+          onLogout={handleLogout}
+        />
       </div>
     </>
   );

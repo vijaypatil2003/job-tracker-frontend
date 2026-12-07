@@ -1,19 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
 import DashboardLayout from "../../layouts/DashboardLayout";
-
-const BASE = import.meta.env.VITE_API_URL;
-
-function authHeaders() {
-  const token = localStorage.getItem("token");
-  return { headers: { Authorization: `Bearer ${token}` } };
-}
+import { useProfile } from "../../hooks/useProfile";
+import { safeExternalUrl } from "../../utils/url";
 
 // ── Sub components ────────────────────────────────────────────────
 
 function ProfileHeader({ profile, completion }) {
   const navigate = useNavigate();
+  const linkedinUrl = safeExternalUrl(profile?.linkedin);
+  const githubUrl = safeExternalUrl(profile?.github);
+  const portfolioUrl = safeExternalUrl(profile?.portfolio);
 
   return (
     <div className="bg-white border border-[#E2E8F0] rounded-xl p-6">
@@ -53,11 +50,11 @@ function ProfileHeader({ profile, completion }) {
             )}
             {/* Social links */}
             <div className="flex items-center gap-3 mt-3 flex-wrap">
-              {profile?.linkedin && (
+              {linkedinUrl && (
                 <a
-                  href={profile.linkedin}
+                  href={linkedinUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-[12px] text-[#26A9C9] hover:underline"
                 >
                   <svg
@@ -72,11 +69,11 @@ function ProfileHeader({ profile, completion }) {
                   LinkedIn
                 </a>
               )}
-              {profile?.github && (
+              {githubUrl && (
                 <a
-                  href={profile.github}
+                  href={githubUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-[12px] text-[#26A9C9] hover:underline"
                 >
                   <svg
@@ -97,11 +94,11 @@ function ProfileHeader({ profile, completion }) {
                   GitHub
                 </a>
               )}
-              {profile?.portfolio && (
+              {portfolioUrl && (
                 <a
-                  href={profile.portfolio}
+                  href={portfolioUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-[12px] text-[#26A9C9] hover:underline"
                 >
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
@@ -123,6 +120,7 @@ function ProfileHeader({ profile, completion }) {
         {/* Right side — completion + edit */}
         <div className="flex flex-col items-end gap-3">
           <button
+            type="button"
             onClick={() => navigate("/profile/edit")}
             className="flex items-center gap-1.5 px-4 h-[36px] bg-[#26A9C9] hover:bg-[#1F9DBD] text-white text-[13px] font-medium rounded-lg transition-colors"
           >
@@ -357,24 +355,13 @@ function ContactSection({ profile }) {
 
 export default function ProfileViewPage() {
   const navigate = useNavigate();
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { data: profile, isLoading: loading, isError, refetch } = useProfile();
 
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await axios.get(`${BASE}/profile`, authHeaders());
-        setProfile(res.data.data);
-      } catch (err) {
-        if (err?.response?.status === 404) {
-          navigate("/complete-profile");
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProfile();
-  }, []);
+    if (!loading && !isError && profile === null) {
+      navigate("/complete-profile");
+    }
+  }, [loading, isError, profile, navigate]);
 
   const completion = (() => {
     if (!profile) return 0;
@@ -412,6 +399,23 @@ export default function ProfileViewPage() {
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
             />
           </svg>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (isError) {
+    return (
+      <DashboardLayout title="Profile">
+        <div className="text-center py-20 space-y-3">
+          <p className="text-[14px] text-red-600">Failed to load profile.</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-4 h-[36px] bg-[#26A9C9] text-white text-[13px] rounded-lg hover:bg-[#1F9DBD]"
+          >
+            Retry
+          </button>
         </div>
       </DashboardLayout>
     );

@@ -38,7 +38,9 @@ export default function ProfileSidebar({ percentage, sections, onParsed }) {
             />
           </svg>
         </div>
-        <span className="text-[#0F172A] text-[15px] font-semibold">Acme</span>
+        <span className="text-[#0F172A] text-[15px] font-semibold">
+          Job Tracker Pro
+        </span>
       </div>
 
       <ProfileProgress percentage={percentage} sections={sections} />

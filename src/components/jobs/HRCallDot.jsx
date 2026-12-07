@@ -1,9 +1,7 @@
-import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateJob } from "../../api/jobs.api";
+import { queryKeys } from "../../api/queryKeys";
 import { toast } from "react-toastify";
-
-// HR Call Status dot — click to cycle through 4 states
-// TODO: delete this comment when in production
 
 const STATUS_CYCLE = [
   "not_called",
@@ -14,25 +12,25 @@ const STATUS_CYCLE = [
 
 const STATUS_CONFIG = {
   not_called: {
-    color: "#EF4444", // Red — not called yet
+    color: "#EF4444",
     bg: "#FEF2F2",
     label: "Not Called",
     tooltip: "Haven't called HR yet",
   },
   called: {
-    color: "#F59E0B", // Yellow — called, waiting
+    color: "#F59E0B",
     bg: "#FFFBEB",
     label: "Called",
     tooltip: "Called HR — waiting for response",
   },
   responded_opening: {
-    color: "#10B981", // Green — opening confirmed
+    color: "#10B981",
     bg: "#ECFDF5",
     label: "Opening Confirmed",
     tooltip: "HR responded — opening confirmed",
   },
   responded_no_opening: {
-    color: "#94A3B8", // Gray — no opening
+    color: "#94A3B8",
     bg: "#F8FAFC",
     label: "No Opening",
     tooltip: "HR responded — no opening",
@@ -40,44 +38,47 @@ const STATUS_CONFIG = {
 };
 
 export default function HRCallDot({ job, onUpdated }) {
-  const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
   const current = job.hrCallStatus || "not_called";
-  const config = STATUS_CONFIG[current];
+  const config = STATUS_CONFIG[current] || STATUS_CONFIG.not_called;
 
-  const handleClick = async (e) => {
-    e.stopPropagation(); // prevent row navigation click
+  const mutation = useMutation({
+    mutationFn: (nextStatus) =>
+      updateJob(job._id, { hrCallStatus: nextStatus }),
+    onSuccess: (res, nextStatus) => {
+      const nextConfig = STATUS_CONFIG[nextStatus];
+      onUpdated?.(res.data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.detail(job._id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
+      toast.success(`HR call status: ${nextConfig.label}`);
+    },
+    onError: () => {
+      toast.error("Failed to update HR call status.");
+    },
+  });
 
+  const handleClick = (e) => {
+    e.stopPropagation();
     const currentIndex = STATUS_CYCLE.indexOf(current);
     const nextStatus = STATUS_CYCLE[(currentIndex + 1) % STATUS_CYCLE.length];
-    const nextConfig = STATUS_CONFIG[nextStatus];
-
-    setSaving(true);
-    try {
-      const res = await updateJob(job._id, { hrCallStatus: nextStatus });
-      onUpdated(res.data);
-      toast.success(`HR call status: ${nextConfig.label}`);
-    } catch (err) {
-      toast.error("Failed to update HR call status.");
-    } finally {
-      setSaving(false);
-    }
+    mutation.mutate(nextStatus);
   };
 
   return (
     <button
+      type="button"
       onClick={handleClick}
-      disabled={saving}
+      disabled={mutation.isPending}
       title={config.tooltip}
       className="relative shrink-0 focus:outline-none disabled:cursor-wait"
       aria-label={config.tooltip}
     >
-      {/* Dot */}
       <span
         className="block w-3 h-3 rounded-full border-2 border-white shadow-sm transition-colors duration-200"
         style={{ backgroundColor: config.color }}
       />
-      {/* Saving pulse */}
-      {saving && (
+      {mutation.isPending && (
         <span
           className="absolute inset-0 rounded-full animate-ping opacity-50"
           style={{ backgroundColor: config.color }}

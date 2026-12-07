@@ -18,7 +18,7 @@ export default function StatsCard({
         <p className="text-[22px] font-bold text-[#0F172A] leading-tight">
           {value}
         </p>
-        {sub && <p className="text-[12px] text-[#94A3B8] mt-0.5">{sub}</p>}
+        {sub && <p className="text-[12px] text-[#64748B] mt-0.5">{sub}</p>}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import {
   ProfileInput,
   ProfileTextarea,
 } from "./ProfileFormField";
+import Button from "../ui/Button";
 
 const EMPTY = { title: "", company: "", duration: "", description: "" };
 
@@ -86,21 +87,24 @@ export default function ExperienceSection({ experience, setExperience }) {
           </div>
         ))}
 
-        <button
-          type="button"
-          onClick={add}
-          className="w-full h-[38px] border border-dashed border-[#CBD5E1] hover:border-[#26A9C9] text-[#64748B] hover:text-[#26A9C9] text-sm rounded-lg transition-colors flex items-center justify-center gap-1.5"
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-            <path
-              d="M8 2v12M2 8h12"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-          Add Experience
-        </button>
+        <div>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={add}
+            className="h-[40px] border-[#CBD5E1] hover:border-[#26A9C9] hover:text-[#0E7490]"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M8 2v12M2 8h12"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            Add Experience
+          </Button>
+        </div>
       </div>
     </SectionCard>
   );

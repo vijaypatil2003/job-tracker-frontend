@@ -1,12 +1,12 @@
 import API from "./axios";
 
-export const getReminders = async (params = {}) => {
-  const response = await API.get("/reminders", { params });
+export const getReminders = async (params = {}, signal) => {
+  const response = await API.get("/reminders", { params, signal });
   return response.data;
 };
 
-export const getUpcomingReminders = async () => {
-  const response = await API.get("/reminders/upcoming");
+export const getUpcomingReminders = async (signal) => {
+  const response = await API.get("/reminders/upcoming", { signal });
   return response.data;
 };
 

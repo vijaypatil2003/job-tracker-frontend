@@ -2,7 +2,10 @@ import { toast } from "react-toastify";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createProfile } from "../../api/profile.api";
+import { queryKeys } from "../../api/queryKeys";
+import { useProfile } from "../../hooks/useProfile";
 
 import ProfileSidebar from "../../components/profile/ProfileSidebar";
 import BasicInfoSection from "../../components/profile/BasicInfoSection";
@@ -12,43 +15,23 @@ import EducationSection from "../../components/profile/EducationSection";
 import ExperienceSection from "../../components/profile/ExperienceSection";
 import CareerPreferencesSection from "../../components/profile/CareerPreferencesSection";
 import ResumeUpload from "../../components/profile/ResumeUpload";
-
-const SECTIONS = [
-  { key: "basic", label: "Basic Info" },
-  { key: "summary", label: "Summary" },
-  { key: "skills", label: "Skills" },
-  { key: "education", label: "Education" },
-  { key: "experience", label: "Experience" },
-  { key: "career", label: "Career Preferences" },
-];
+import Button from "../../components/ui/Button";
 
 export default function CompleteProfilePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [skills, setSkills] = useState([]);
   const [education, setEducation] = useState([]);
   const [experience, setExperience] = useState([]);
-  const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
+  const { data: existingProfile } = useProfile();
+
   useEffect(() => {
-    const checkProfile = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/profile`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.data.data) {
-          navigate("/profile");
-        }
-      } catch (err) {
-        if (err?.response?.status !== 404) {
-          console.error(err);
-        }
-        // 404 = no profile yet = stay on page
-      }
-    };
-    checkProfile();
-  }, []);
+    if (existingProfile) {
+      navigate("/profile");
+    }
+  }, [existingProfile, navigate]);
 
   const {
     register,
@@ -131,30 +114,26 @@ export default function CompleteProfilePage() {
     }
   };
 
-  const onSubmit = async (formData) => {
-    setIsSaving(true);
-    setSaveError("");
-    try {
-      const token = localStorage.getItem("token");
-      const BASE = import.meta.env.VITE_API_URL;
-      await axios.post(
-        "http://localhost:5000/api/v1/profile",
-        { ...formData, skills, education, experience },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
+  const saveMutation = useMutation({
+    mutationFn: (payload) => createProfile(payload),
+    onSuccess: (res) => {
+      queryClient.setQueryData(queryKeys.profile, res.data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.profile });
       toast.success("Profile saved.");
-
       navigate("/dashboard");
-    } catch (err) {
-      const msg =
-        err?.response?.data?.message || "Failed to save profile. Try again.";
-
+    },
+    onError: (err) => {
       setSaveError(
         err?.response?.data?.message || "Failed to save profile. Try again.",
       );
-    } finally {
-      setIsSaving(false);
-    }
+    },
+  });
+
+  const isSaving = saveMutation.isPending;
+
+  const onSubmit = (formData) => {
+    setSaveError("");
+    saveMutation.mutate({ ...formData, skills, education, experience });
   };
 
   return (
@@ -194,7 +173,9 @@ export default function CompleteProfilePage() {
               />
             </svg>
           </div>
-          <span className="text-[#0F172A] text-[14px] font-semibold">Acme</span>
+          <span className="text-[#0F172A] text-[14px] font-semibold">
+            Job Tracker Pro
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden sm:block text-[13px] text-[#64748B]">
@@ -237,8 +218,6 @@ export default function CompleteProfilePage() {
           >
             {/* Mobile resume upload */}
             <div className="lg:hidden">
-              {/* <import_ResumeUpload onParsed={handleParsed} />
-               */}
               <ResumeUpload onParsed={handleParsed} />
             </div>
 
@@ -291,12 +270,13 @@ export default function CompleteProfilePage() {
               </div>
             )}
 
-            {/* Action buttons */}
-            <div className="flex items-center gap-3 pb-8">
-              <button
+            {/* Action buttons — aligned with SectionCard internal content margin (px-6) */}
+            <div className="flex items-center gap-3 px-6 pb-8">
+              <Button
                 type="submit"
+                size="lg"
                 disabled={isSaving}
-                className="flex-1 sm:flex-none sm:px-8 h-[46px] bg-[#26A9C9] hover:bg-[#1F9DBD] active:bg-[#1a8fab] text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="flex-1 sm:flex-none sm:px-8"
               >
                 {isSaving ? (
                   <>
@@ -324,15 +304,16 @@ export default function CompleteProfilePage() {
                 ) : (
                   "Save & Continue"
                 )}
-              </button>
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={() => navigate("/dashboard")}
-                className="flex-1 sm:flex-none sm:px-6 h-[46px] bg-white border border-[#CBD5E1] hover:border-[#94A3B8] text-[#475569] text-sm font-medium rounded-xl transition-colors"
+                className="flex-1 sm:flex-none sm:px-6 border-[#CBD5E1]"
               >
                 Skip for now
-              </button>
+              </Button>
             </div>
           </form>
         </div>

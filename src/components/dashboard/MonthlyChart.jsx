@@ -12,12 +12,33 @@ import {
 export default function MonthlyChart({ data = [] }) {
   return (
     <div className="bg-white border border-[#E2E8F0] rounded-xl p-5">
-      <h3 className="text-[14px] font-semibold text-[#0F172A] mb-4">
+      <h2 className="text-[14px] font-semibold text-[#0F172A] mb-4">
         Applications — Last 12 Months
-      </h3>
+      </h2>
       {data.length === 0 ? (
-        <div className="h-[200px] flex items-center justify-center text-[13px] text-[#94A3B8]">
-          No data yet. Start adding applications.
+        <div className="py-6 flex flex-col items-center justify-center text-center">
+          <div className="w-10 h-10 rounded-xl bg-[#EAF3F6] text-[#26A9C9] flex items-center justify-center mb-2.5">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+          </div>
+          <p className="text-[13px] font-medium text-[#0F172A]">
+            No monthly trend yet
+          </p>
+          <p className="text-[12px] text-[#64748B] mt-0.5">
+            Start adding applications to visualize your monthly momentum.
+          </p>
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={220}>
@@ -29,12 +50,12 @@ export default function MonthlyChart({ data = [] }) {
             />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 11, fill: "#94A3B8" }}
+              tick={{ fontSize: 11, fill: "#64748B" }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              tick={{ fontSize: 11, fill: "#94A3B8" }}
+              tick={{ fontSize: 11, fill: "#64748B" }}
               axisLine={false}
               tickLine={false}
               allowDecimals={false}

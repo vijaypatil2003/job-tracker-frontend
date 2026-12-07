@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateJob } from "../../api/jobs.api";
+import { queryKeys } from "../../api/queryKeys";
 import { toast } from "react-toastify";
 
 const STATUS_CONFIG = {
@@ -17,30 +18,35 @@ const STATUS_CONFIG = {
 const STATUSES = Object.keys(STATUS_CONFIG);
 
 export default function InlineStatusSelect({ job, onUpdated }) {
-  const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
   const config = STATUS_CONFIG[job.status] || STATUS_CONFIG["Not Applied"];
 
-  const handleChange = async (e) => {
+  const mutation = useMutation({
+    mutationFn: (newStatus) => updateJob(job._id, { status: newStatus }),
+    onSuccess: (res, newStatus) => {
+      onUpdated?.(res.data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.jobs.detail(job._id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
+      toast.success(`Status updated to "${newStatus}"`);
+    },
+    onError: () => {
+      toast.error("Failed to update status.");
+    },
+  });
+
+  const handleChange = (e) => {
     const newStatus = e.target.value;
     if (newStatus === job.status) return;
-
-    setSaving(true);
-    try {
-      const res = await updateJob(job._id, { status: newStatus });
-      onUpdated(res.data);
-      toast.success(`Status updated to "${newStatus}"`);
-    } catch (err) {
-      toast.error("Failed to update status.");
-    } finally {
-      setSaving(false);
-    }
+    mutation.mutate(newStatus);
   };
 
   return (
     <select
+      aria-label={`Change status for ${job.jobRole || "application"}`}
       value={job.status}
       onChange={handleChange}
-      disabled={saving}
+      disabled={mutation.isPending}
       className="text-[11px] font-medium px-2.5 py-1 rounded-full border-0 outline-none cursor-pointer disabled:opacity-60 disabled:cursor-wait"
       style={{ color: config.color, backgroundColor: config.bg }}
     >

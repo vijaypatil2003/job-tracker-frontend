@@ -1,5 +1,8 @@
 import { useState, useRef } from "react";
-import axios from "axios";
+import { parseResume } from "../../api/profile.api";
+
+const MAX_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EXT_RE = /\.(pdf|doc|docx)$/i;
 
 export default function ResumeUpload({ onParsed }) {
   const [state, setState] = useState("idle"); // idle | uploading | parsing | success | error
@@ -9,26 +12,29 @@ export default function ResumeUpload({ onParsed }) {
 
   const handleFile = async (file) => {
     if (!file) return;
+
+    if (!ALLOWED_EXT_RE.test(file.name)) {
+      setState("error");
+      setErrorMsg("Only PDF, DOC, or DOCX files are supported.");
+      return;
+    }
+
+    if (file.size > MAX_BYTES) {
+      setState("error");
+      setErrorMsg("File exceeds the 5MB limit.");
+      return;
+    }
+
     setFileName(file.name);
     setState("uploading");
     setErrorMsg("");
 
-    const formData = new FormData();
-    formData.append("resume", file);
-    //TODO : we have to change the   const res with actual url
     try {
       setState("parsing");
-      const BASE = import.meta.env.VITE_API_URL;
-      const res = await axios.post(
-        "http://localhost:5000/api/v1/resume/parse/parse-resume",
-        formData,
-        {
-          headers: { "Content-Type": "multipart/form-data" },
-        },
-      );
-      if (res.data?.success) {
+      const res = await parseResume(file);
+      if (res?.success) {
         setState("success");
-        onParsed(res.data.data);
+        onParsed(res.data);
       } else {
         throw new Error("Parse failed");
       }
@@ -148,6 +154,7 @@ export default function ResumeUpload({ onParsed }) {
             <p className="text-[12px] text-green-600 truncate">{fileName}</p>
           </div>
           <button
+            type="button"
             onClick={() => {
               setState("idle");
               setFileName("");
